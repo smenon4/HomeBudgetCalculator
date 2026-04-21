@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>House Budget Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      color: white;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.3px; }
+    header span { font-size: 0.85rem; opacity: 0.6; }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 28px 16px; }
+
+    /* Summary cards */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px; color: #888; }
+    .card .amount { font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
+    .card.total .amount  { color: #1a1a2e; }
+    .card.spent .amount  { color: #e63946; }
+    .card.left .amount   { color: #2a9d8f; }
+    .card.left.danger .amount { color: #e63946; }
+
+    /* Budget input */
+    .budget-row {
+      display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    }
+    .budget-row input {
+      border: 1.5px solid #ddd; border-radius: 8px;
+      padding: 6px 10px; font-size: 1rem; width: 140px;
+      transition: border-color 0.2s;
+    }
+    .budget-row input:focus { outline: none; border-color: #1a1a2e; }
+    .budget-row button {
+      background: #1a1a2e; color: white; border: none;
+      border-radius: 8px; padding: 7px 14px; font-size: 0.85rem;
+      cursor: pointer; transition: opacity 0.2s;
+    }
+    .budget-row button:hover { opacity: 0.8; }
+
+    /* Progress bar */
+    .progress-wrap { margin-bottom: 28px; }
+    .progress-wrap label { font-size: 0.8rem; color: #666; margin-bottom: 6px; display: block; }
+    .progress-bar {
+      background: #e9ecef; border-radius: 99px; height: 10px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #2a9d8f, #57cc99);
+      transition: width 0.4s ease;
+    }
+    .progress-fill.warn  { background: linear-gradient(90deg, #f4a261, #e76f51); }
+    .progress-fill.danger { background: linear-gradient(90deg, #e63946, #c1121f); }
+
+    /* Category breakdown */
+    .categories { margin-bottom: 28px; }
+    .categories h2 { font-size: 1rem; font-weight: 600; margin-bottom: 12px; }
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .cat-card {
+      background: white; border-radius: 10px; padding: 14px 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      border-left: 4px solid var(--accent);
+    }
+    .cat-card .cat-name { font-size: 0.78rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+    .cat-card .cat-amount { font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: #1a1a2e; }
+    .cat-card .cat-count { font-size: 0.72rem; color: #aaa; margin-top: 2px; }
+
+    /* Form */
+    .form-section {
+      background: white; border-radius: 12px;
+      padding: 24px; margin-bottom: 28px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .form-section h2 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.78rem; color: #555; font-weight: 500; }
+    .field input, .field select {
+      border: 1.5px solid #ddd; border-radius: 8px;
+      padding: 9px 12px; font-size: 0.9rem;
+      transition: border-color 0.2s;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: #1a1a2e; }
+    .btn-add {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      color: white; border: none; border-radius: 8px;
+      padding: 10px 20px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+    }
+    .btn-add:hover { opacity: 0.85; }
+    .btn-add.edit-mode { background: linear-gradient(135deg, #2a9d8f, #21867a); }
+
+    /* Expense list */
+    .list-section { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .list-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+    }
+    .list-header h2 { font-size: 1rem; font-weight: 600; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn {
+      border: 1.5px solid #ddd; background: white; border-radius: 20px;
+      padding: 4px 12px; font-size: 0.78rem; cursor: pointer;
+      transition: all 0.2s; color: #555;
+    }
+    .filter-btn:hover { border-color: #1a1a2e; color: #1a1a2e; }
+    .filter-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 0.75rem; text-transform: uppercase;
+      letter-spacing: 0.6px; color: #999; padding: 8px 10px; border-bottom: 1px solid #f0f0f0;
+    }
+    td { padding: 12px 10px; font-size: 0.88rem; border-bottom: 1px solid #f7f7f7; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafafa; }
+
+    .tag {
+      display: inline-block; padding: 2px 10px; border-radius: 20px;
+      font-size: 0.72rem; font-weight: 600;
+      background: var(--accent-bg); color: var(--accent-fg);
+    }
+    .td-actions { display: flex; gap: 6px; }
+    .btn-icon {
+      border: none; background: none; cursor: pointer;
+      padding: 4px 8px; border-radius: 6px; font-size: 0.78rem;
+      transition: background 0.15s;
+    }
+    .btn-edit  { color: #2a9d8f; } .btn-edit:hover  { background: #e8f7f5; }
+    .btn-del   { color: #e63946; } .btn-del:hover   { background: #fde8ea; }
+
+    .empty { text-align: center; padding: 40px; color: #bbb; font-size: 0.9rem; }
+
+    .note { font-size: 0.78rem; color: #aaa; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    footer { text-align: center; padding: 20px; font-size: 0.75rem; color: #bbb; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏠 House Budget Tracker</h1>
+  </div>
+  <span id="last-updated"></span>
+</header>
+
+<div class="container">
+
+  <!-- Summary Cards -->
+  <div class="summary">
+    <div class="card total">
+      <label>Total Budget</label>
+      <div class="amount" id="total-budget">$0</div>
+      <div class="budget-row">
+        <input type="number" id="budget-input" placeholder="e.g. 50000" min="0" />
+        <button onclick="setBudget()">Set</button>
+      </div>
+    </div>
+    <div class="card spent">
+      <label>Total Spent</label>
+      <div class="amount" id="total-spent">$0</div>
+    </div>
+    <div class="card left" id="card-left">
+      <label>Remaining</label>
+      <div class="amount" id="total-left">$0</div>
+    </div>
+    <div class="card" style="border-top: 3px solid #457b9d;">
+      <label>Expenses</label>
+      <div class="amount" id="total-count" style="color:#457b9d;">0</div>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="progress-wrap">
+    <label id="progress-label">0% of budget used</label>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Category Breakdown -->
+  <div class="categories">
+    <h2>By Category</h2>
+    <div class="cat-grid" id="cat-grid"></div>
+  </div>
+
+  <!-- Add Expense Form -->
+  <div class="form-section">
+    <h2 id="form-title">Add Expense</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Description</label>
+        <input type="text" id="f-desc" placeholder="e.g. Lumber from Home Depot" />
+      </div>
+      <div class="field">
+        <label>Amount ($)</label>
+        <input type="number" id="f-amount" placeholder="0.00 (£)" min="0" step="0.01" />
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="f-category" onchange="handleCategoryChange(this)">
+        </select>
+        <div id="custom-cat-wrap" style="display:none;margin-top:6px;display:none;flex-direction:row;gap:6px;">
+          <input type="text" id="f-custom-cat" placeholder="New category name" style="flex:1;border:1.5px solid #ddd;border-radius:8px;padding:7px 10px;font-size:0.85rem;" />
+          <button type="button" onclick="confirmCustomCategory()" style="background:#1a1a2e;color:white;border:none;border-radius:8px;padding:7px 12px;font-size:0.82rem;cursor:pointer;white-space:nowrap;">Add</button>
+          <button type="button" onclick="cancelCustomCategory()" style="background:#f0f0f0;color:#555;border:none;border-radius:8px;padding:7px 10px;font-size:0.82rem;cursor:pointer;">✕</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="f-date" />
+      </div>
+      <div class="field" style="grid-column: span 3;">
+        <label>Note (optional)</label>
+        <input type="text" id="f-note" placeholder="Any extra details..." />
+      </div>
+      <button class="btn-add" id="btn-submit" onclick="submitExpense()">+ Add</button>
+    </div>
+  </div>
+
+  <!-- Expense List -->
+  <div class="list-section">
+    <div class="list-header">
+      <h2>Expenses</h2>
+      <div class="filters" id="filters"></div>
+    </div>
+    <div id="expense-table-wrap">
+      <div class="empty" id="empty-msg">No expenses yet. Add one above.</div>
+      <table id="expense-table" style="display:none;">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Note</th>
+            <th style="text-align:right">Amount</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="expense-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>Data saved locally in your browser &bull; House Budget Tracker</footer>
+
+<script>
+  const CATEGORY_COLORS = {
+    Materials:   { accent: '#457b9d', bg: '#e8f1f8', fg: '#2d5f7a' },
+    Labor:       { accent: '#e76f51', bg: '#fdf0ec', fg: '#b85230' },
+    Permits:     { accent: '#8338ec', bg: '#f0e8fc', fg: '#6120c4' },
+    Appliances:  { accent: '#06d6a0', bg: '#e6faf5', fg: '#059673' },
+    Furniture:   { accent: '#ffb703', bg: '#fff8e1', fg: '#b37d00' },
+    Contingency: { accent: '#e63946', bg: '#fde8ea', fg: '#b52830' },
+    Other:       { accent: '#6c757d', bg: '#f0f0f0', fg: '#4a4f54' },
+  };
+
+  const DEFAULT_CATEGORIES = ['Materials','Labor','Permits','Appliances','Furniture','Contingency','Other'];
+
+  let state = {
+    budget: 0,
+    expenses: [],
+    customCategories: [],
+    editId: null,
+    filter: 'All',
+  };
+
+  function allCategories() {
+    return [...DEFAULT_CATEGORIES, ...state.customCategories];
+  }
+
+  function handleCategoryChange(sel) {
+    if (sel.value === '__custom__') {
+      const wrap = document.getElementById('custom-cat-wrap');
+      wrap.style.display = 'flex';
+      document.getElementById('f-custom-cat').focus();
+    }
+  }
+
+  function confirmCustomCategory() {
+    const input = document.getElementById('f-custom-cat');
+    const name = input.value.trim();
+    if (!name) return;
+    if (allCategories().map(c => c.toLowerCase()).includes(name.toLowerCase())) {
+      alert('That category already exists.');
+      return;
+    }
+    state.customCategories.push(name);
+    save();
+    populateCategorySelect(name);
+    cancelCustomCategory();
+  }
+
+  function cancelCustomCategory() {
+    document.getElementById('f-custom-cat').value = '';
+    document.getElementById('custom-cat-wrap').style.display = 'none';
+    const sel = document.getElementById('f-category');
+    if (sel.value === '__custom__') sel.value = allCategories()[0];
+  }
+
+  function populateCategorySelect(selectValue) {
+    const sel = document.getElementById('f-category');
+    const current = selectValue !== undefined ? selectValue : sel.value;
+    sel.innerHTML = allCategories().map(c =>
+      `<option value="${c}"${c === current ? ' selected' : ''}>${c}</option>`
+    ).join('') + '<option value="__custom__">＋ Add category...</option>';
+    if (selectValue) sel.value = selectValue;
+  }
+
+  function load() {
+    const raw = localStorage.getItem('house-budget-tracker');
+    if (raw) state = { ...state, ...JSON.parse(raw) };
+    document.getElementById('budget-input').value = state.budget || '';
+    populateCategorySelect();
+    setTodayDate();
+    render();
+  }
+
+  function save() {
+    localStorage.setItem('house-budget-tracker', JSON.stringify(state));
+    document.getElementById('last-updated').textContent = 'Saved ' + new Date().toLocaleTimeString();
+  }
+
+  function setTodayDate() {
+    const d = document.getElementById('f-date');
+    if (!d.value) d.value = new Date().toISOString().split('T')[0];
+  }
+
+  function setBudget() {
+    const v = parseFloat(document.getElementById('budget-input').value);
+    if (isNaN(v) || v < 0) return;
+    state.budget = v;
+    save(); render();
+  }
+
+  function fmt(n) {
+    return '£' + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function submitExpense() {
+    const desc   = document.getElementById('f-desc').value.trim();
+    const amount = parseFloat(document.getElementById('f-amount').value);
+    const cat    = document.getElementById('f-category').value;
+    const date   = document.getElementById('f-date').value;
+    const note   = document.getElementById('f-note').value.trim();
+
+    if (!desc || isNaN(amount) || amount <= 0 || !date) {
+      alert('Please fill in description, amount, and date.');
+      return;
+    }
+
+    if (state.editId !== null) {
+      const idx = state.expenses.findIndex(e => e.id === state.editId);
+      if (idx > -1) state.expenses[idx] = { id: state.editId, desc, amount, cat, date, note };
+      state.editId = null;
+      document.getElementById('form-title').textContent = 'Add Expense';
+      document.getElementById('btn-submit').textContent = '+ Add';
+      document.getElementById('btn-submit').classList.remove('edit-mode');
+    } else {
+      state.expenses.push({ id: Date.now(), desc, amount, cat, date, note });
+    }
+
+    document.getElementById('f-desc').value = '';
+    document.getElementById('f-amount').value = '';
+    document.getElementById('f-note').value = '';
+    setTodayDate();
+    populateCategorySelect();
+
+    save(); render();
+  }
+
+  function editExpense(id) {
+    const e = state.expenses.find(x => x.id === id);
+    if (!e) return;
+    document.getElementById('f-desc').value     = e.desc;
+    document.getElementById('f-amount').value   = e.amount;
+    document.getElementById('f-category').value = e.cat;
+    document.getElementById('f-date').value     = e.date;
+    document.getElementById('f-note').value     = e.note || '';
+    state.editId = id;
+    document.getElementById('form-title').textContent = 'Edit Expense';
+    document.getElementById('btn-submit').textContent = 'Save Changes';
+    document.getElementById('btn-submit').classList.add('edit-mode');
+    document.getElementById('f-desc').focus();
+    document.querySelector('.form-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    state.expenses = state.expenses.filter(e => e.id !== id);
+    if (state.editId === id) {
+      state.editId = null;
+      document.getElementById('form-title').textContent = 'Add Expense';
+      document.getElementById('btn-submit').textContent = '+ Add';
+      document.getElementById('btn-submit').classList.remove('edit-mode');
+    }
+    save(); render();
+  }
+
+  function setFilter(cat) {
+    state.filter = cat;
+    render();
+  }
+
+  function render() {
+    const total   = state.budget;
+    const spent   = state.expenses.reduce((s, e) => s + e.amount, 0);
+    const left    = total - spent;
+    const pct     = total > 0 ? Math.min((spent / total) * 100, 100) : 0;
+
+    document.getElementById('total-budget').textContent = fmt(total);
+    document.getElementById('total-spent').textContent  = fmt(spent);
+    document.getElementById('total-left').textContent   = fmt(left);
+    document.getElementById('total-count').textContent  = state.expenses.length;
+
+    const cardLeft = document.getElementById('card-left');
+    cardLeft.classList.toggle('danger', left < 0);
+
+    const fill = document.getElementById('progress-fill');
+    fill.style.width = pct + '%';
+    fill.className = 'progress-fill' + (pct >= 90 ? ' danger' : pct >= 70 ? ' warn' : '');
+    document.getElementById('progress-label').textContent =
+      pct.toFixed(1) + '% of budget used' + (total === 0 ? ' (set a budget above)' : '');
+
+    // Category cards
+    const cats = {};
+    state.expenses.forEach(e => {
+      if (!cats[e.cat]) cats[e.cat] = { sum: 0, count: 0 };
+      cats[e.cat].sum += e.amount;
+      cats[e.cat].count++;
+    });
+    const catGrid = document.getElementById('cat-grid');
+    catGrid.innerHTML = Object.keys(cats).length === 0
+      ? '<p style="color:#bbb;font-size:0.85rem;">No expenses yet.</p>'
+      : Object.entries(cats).sort((a,b) => b[1].sum - a[1].sum).map(([cat, data]) => {
+          const c = CATEGORY_COLORS[cat] || CATEGORY_COLORS.Other;
+          return `<div class="cat-card" style="--accent:${c.accent}">
+            <div class="cat-name">${cat}</div>
+            <div class="cat-amount">${fmt(data.sum)}</div>
+            <div class="cat-count">${data.count} expense${data.count !== 1 ? 's' : ''}</div>
+          </div>`;
+        }).join('');
+
+    // Filter buttons — only show categories that have at least one expense
+    const usedCats = [...new Set(state.expenses.map(e => e.cat))];
+    const filterCats = ['All', ...allCategories().filter(c => usedCats.includes(c))];
+    document.getElementById('filters').innerHTML = filterCats.map(c =>
+      `<button class="filter-btn${state.filter === c ? ' active' : ''}" onclick="setFilter('${c}')">${c}</button>`
+    ).join('');
+
+    // Expense table
+    const filtered = state.filter === 'All'
+      ? [...state.expenses]
+      : state.expenses.filter(e => e.cat === state.filter);
+    filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+    const tbody = document.getElementById('expense-body');
+    const table = document.getElementById('expense-table');
+    const empty = document.getElementById('empty-msg');
+
+    if (filtered.length === 0) {
+      table.style.display = 'none';
+      empty.style.display = 'block';
+      empty.textContent = state.filter === 'All'
+        ? 'No expenses yet. Add one above.'
+        : `No expenses in "${state.filter}".`;
+    } else {
+      table.style.display = 'table';
+      empty.style.display = 'none';
+      tbody.innerHTML = filtered.map(e => {
+        const c = CATEGORY_COLORS[e.cat] || CATEGORY_COLORS.Other;
+        return `<tr>
+          <td>${e.date}</td>
+          <td><strong>${e.desc}</strong></td>
+          <td><span class="tag" style="--accent-bg:${c.bg};--accent-fg:${c.fg}">${e.cat}</span></td>
+          <td><span class="note" title="${e.note || ''}">${e.note || '—'}</span></td>
+          <td style="text-align:right;font-weight:600">${fmt(e.amount)}</td>
+          <td><div class="td-actions">
+            <button class="btn-icon btn-edit" onclick="editExpense(${e.id})">Edit</button>
+            <button class="btn-icon btn-del" onclick="deleteExpense(${e.id})">Delete</button>
+          </div></td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('budget-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') setBudget();
+    });
+    document.getElementById('f-custom-cat').addEventListener('keydown', e => {
+      if (e.key === 'Enter') confirmCustomCategory();
+      if (e.key === 'Escape') cancelCustomCategory();
+    });
+  });
+
+  load();
+</script>
+</body>
+</html>
