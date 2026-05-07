@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project
+## Project - Created as a Test
 
 `Documents/house-budget-tracker.html` — a self-contained single-file web app for tracking house project expenses. No build step, no dependencies, no server required. Open directly in any browser.
 
