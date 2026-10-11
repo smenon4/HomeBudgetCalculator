@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historic UK Pubs</title>
+  <style>
+    :root {
+      --bg: #f6f1e9;
+      --surface: #fffdf9;
+      --surface-2: #f0e8db;
+      --text: #2b2118;
+      --muted: #7a6a58;
+      --border: #e2d6c4;
+      --accent: #8a3b12;
+      --accent-fg: #ffffff;
+      --gold: #c98a12;
+      --shadow: 0 1px 4px rgba(60, 40, 20, 0.1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #1b1612;
+        --surface: #261f19;
+        --surface-2: #31281f;
+        --text: #f1e7da;
+        --muted: #b3a28e;
+        --border: #43372b;
+        --accent: #e0864f;
+        --accent-fg: #1b1612;
+        --gold: #f0b43c;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #1b1612;
+      --surface: #261f19;
+      --surface-2: #31281f;
+      --text: #f1e7da;
+      --muted: #b3a28e;
+      --border: #43372b;
+      --accent: #e0864f;
+      --accent-fg: #1b1612;
+      --gold: #f0b43c;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, #3b1f0e, #6b2f10);
+      color: #fff6ea;
+      padding: 22px 16px;
+    }
+    header .inner { max-width: 1040px; margin: 0 auto; }
+    header h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.7rem; }
+    header p { opacity: 0.8; font-size: 0.9rem; }
+
+    .container { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+
+    h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.25rem; margin-bottom: 4px;
+    }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .controls input, .controls select, textarea, .comment-form input {
+      font: inherit; color: var(--text);
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      width: 100%;
+    }
+    .controls input:focus, .controls select:focus, textarea:focus, .comment-form input:focus {
+      outline: none; border-color: var(--accent);
+    }
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: 1fr 1fr; }
+      .controls input { grid-column: 1 / -1; }
+    }
+
+    /* Recommendations */
+    .recs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .rec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      text-align: left;
+      font: inherit; color: inherit;
+    }
+    .rec:hover { transform: translateY(-2px); transition: transform 0.15s; }
+    .rec .rank { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent); font-weight: 700; }
+    .rec .name { font-weight: 700; margin: 4px 0 2px; }
+    .rec .meta { font-size: 0.8rem; color: var(--muted); }
+    .rec .why { font-size: 0.78rem; margin-top: 8px; color: var(--muted); font-style: italic; }
+
+    /* Pub list */
+    .pub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .pub {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .pub-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .pub h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem; }
+    .pub .loc { font-size: 0.82rem; color: var(--muted); }
+    .year {
+      flex-shrink: 0;
+      background: var(--accent); color: var(--accent-fg);
+      border-radius: 8px; padding: 4px 8px;
+      font-size: 0.78rem; font-weight: 700; text-align: center;
+    }
+    .pub .summary { font-size: 0.88rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      font-size: 0.7rem; background: var(--surface-2); color: var(--muted);
+      border-radius: 99px; padding: 2px 8px;
+    }
+    .pub-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; }
+    .score { font-size: 0.78rem; color: var(--muted); }
+    .score b { color: var(--text); }
+    .stars { color: var(--gold); letter-spacing: 1px; font-size: 0.9rem; }
+    .stars .off { color: var(--border); }
+
+    .btn {
+      font: inherit; font-size: 0.85rem;
+      background: var(--accent); color: var(--accent-fg);
+      border: none; border-radius: 8px; padding: 7px 14px;
+      cursor: pointer;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+    .btn.small { padding: 3px 8px; font-size: 0.75rem; }
+
+    .empty { color: var(--muted); padding: 30px 0; text-align: center; grid-column: 1 / -1; }
+
+    /* Detail dialog */
+    dialog {
+      border: none; border-radius: 14px;
+      background: var(--surface); color: var(--text);
+      width: min(720px, calc(100vw - 32px));
+      max-height: calc(100vh - 40px);
+      padding: 0;
+      margin: auto;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    dialog::backdrop { background: rgba(20, 12, 5, 0.6); }
+    .d-head {
+      background: linear-gradient(135deg, #3b1f0e, #6b2f10); color: #fff6ea;
+      padding: 20px; position: relative;
+    }
+    .d-head h2 { font-size: 1.4rem; padding-right: 36px; }
+    .d-head .loc { opacity: 0.85; font-size: 0.88rem; }
+    .close {
+      position: absolute; top: 14px; right: 14px;
+      background: rgba(255,255,255,0.15); color: #fff; border: none;
+      width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; cursor: pointer;
+    }
+    .d-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .fact { background: var(--surface-2); border-radius: 8px; padding: 10px; }
+    .fact label { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+    .fact span { font-weight: 700; }
+    .d-body h4 { font-size: 0.95rem; margin-bottom: 6px; }
+    .d-body ul { padding-left: 20px; font-size: 0.9rem; }
+    .d-body ul li { margin-bottom: 4px; }
+    .note { font-size: 0.76rem; color: var(--muted); font-style: italic; }
+
+    .comment-form { display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); padding: 14px; border-radius: 10px; }
+    .star-input { display: flex; gap: 2px; }
+    .star-input button {
+      background: none; border: none; cursor: pointer;
+      font-size: 1.6rem; line-height: 1; color: var(--border); padding: 0 2px;
+    }
+    .star-input button.on { color: var(--gold); }
+    textarea { min-height: 80px; resize: vertical; }
+    .form-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .error { color: #c1121f; font-size: 0.8rem; }
+
+    .comments { display: flex; flex-direction: column; gap: 10px; }
+    .comment { border-left: 3px solid var(--accent); padding: 6px 12px; }
+    .comment .c-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+    .comment p { font-size: 0.9rem; white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <h1>Historic UK Pubs</h1>
+      <p>Find, read about, rate and review the oldest and most storied pubs in England, Scotland, Wales and Northern Ireland.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <h2>Recommended for you</h2>
+      <p class="sub" id="recSub">Ranked by age and historic significance. Rate pubs 4★ or more and recommendations will lean towards similar places.</p>
+      <div class="recs" id="recs"></div>
+    </section>
+
+    <section>
+      <h2>Search all pubs</h2>
+      <p class="sub">Search by name, town, region or keyword (e.g. "Dickens", "smugglers", "ghost").</p>
+      <div class="controls">
+        <input type="search" id="search" placeholder="Search pubs…" aria-label="Search pubs" />
+        <select id="nation" aria-label="Filter by nation">
+          <option value="All">All nations</option>
+          <option>England</option>
+          <option>Scotland</option>
+          <option>Wales</option>
+          <option>Northern Ireland</option>
+        </select>
+        <select id="sort" aria-label="Sort by">
+          <option value="oldest">Oldest first</option>
+          <option value="historic">Most historic</option>
+          <option value="rating">Your top rated</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <p class="sub" id="count"></p>
+      <div class="pub-list" id="pubList"></div>
+    </section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="dTitle"></dialog>
+
+  <script>
+    const STORAGE_KEY = 'historic-uk-pubs';
+    const CURRENT_YEAR = new Date().getFullYear();
+
+    // Founding years are the pubs' own claimed or earliest recorded dates;
+    // many are disputed, so the UI labels them as "claimed".
+    const PUBS = [
+      {
+        id: 'old-ferry-boat', name: 'The Old Ferry Boat Inn', town: 'Holywell, St Ives', region: 'Cambridgeshire', nation: 'England',
+        year: 560, dateLabel: 'c. 560 AD (claimed)',
+        summary: 'A thatched riverside inn on the Great Ouse that claims ale has been served on the site since the 6th century.',
+        history: 'The inn stands at an old ferry crossing on the Great Ouse and is often cited as one of the contenders for England\'s oldest pub, with claims that drink was sold here from around 560 AD. The current building is largely later medieval and post-medieval.',
+        highlights: ['Legend of Juliet Tewsley, a lovelorn young woman said to haunt the inn every 17 March', 'A stone slab in the bar is said to mark her grave', 'Riverside garden on the Great Ouse'],
+        tags: ['Ancient site', 'Riverside', 'Ghost stories', 'Thatched'],
+      },
+      {
+        id: 'fighting-cocks', name: 'Ye Olde Fighting Cocks', town: 'St Albans', region: 'Hertfordshire', nation: 'England',
+        year: 793, dateLabel: '793 AD site (claimed)',
+        summary: 'An unusual octagonal pub beside St Albans Abbey, once listed by Guinness World Records as the oldest pub in Britain.',
+        history: 'The site claims links back to 793 AD, while the octagonal building is thought to have been an abbey pigeon house or dovecote, rebuilt after flooding in 1599. Its name comes from the cockfighting once held in the sunken area that is now the seating pit.',
+        highlights: ['Octagonal former abbey building', 'Cockfighting pit (banned in 1849) survives as a sunken seating area', 'Tales of tunnels running to St Albans Abbey', 'Oliver Cromwell is said to have stayed here'],
+        tags: ['Ancient site', 'Medieval', 'Royal & political', 'Abbey links'],
+      },
+      {
+        id: 'porch-house', name: 'The Porch House', town: 'Stow-on-the-Wold', region: 'Gloucestershire', nation: 'England',
+        year: 947, dateLabel: '947 AD (claimed)',
+        summary: 'A Cotswold stone inn claiming parts of its structure date from 947 AD.',
+        history: 'The Porch House claims a 10th-century origin, said to have begun as a hospice built by Æthelmar, Duke of Cornwall. Much of the surviving fabric is medieval, and it has been put forward as England\'s oldest inn.',
+        highlights: ['Claimed 10th-century origins', 'Medieval timbers and fireplaces', '"Witch marks" carved to ward off evil spirits'],
+        tags: ['Ancient site', 'Medieval', 'Cotswolds'],
+      },
+      {
+        id: 'bingley-arms', name: 'The Bingley Arms', town: 'Bardsey', region: 'West Yorkshire', nation: 'England',
+        year: 953, dateLabel: '953 AD (claimed)',
+        summary: 'A village inn once listed by Guinness as England\'s oldest pub, claiming records back to 953 AD.',
+        history: 'Originally known as the Priest\'s Inn, it is said to have been a resting place for monks travelling between abbeys. It was renamed the Bingley Arms in the 18th century after Lord Bingley.',
+        highlights: ['Formerly the "Priest\'s Inn"', 'Priest holes where Catholic clergy were hidden', 'Once in Guinness World Records as England\'s oldest pub'],
+        tags: ['Ancient site', 'Abbey links', 'Village inn'],
+      },
+      {
+        id: 'skirrid', name: 'The Skirrid Mountain Inn', town: 'Llanfihangel Crucorney', region: 'Monmouthshire', nation: 'Wales',
+        year: 1110, dateLabel: 'c. 1110 (claimed)',
+        summary: 'Reputed to be the oldest pub in Wales, with a grim history as a courtroom and place of execution.',
+        history: 'The Skirrid claims to have been serving since at least the early 12th century. Local tradition says it doubled as a courthouse, with condemned prisoners hanged from a beam above the stairwell — a rope mark is still pointed out to visitors.',
+        highlights: ['Said to be where up to 180 people were hanged', 'The hanging beam above the staircase', 'Owain Glyndŵr is said to have rallied supporters here', 'Regularly named among Britain\'s most haunted pubs'],
+        tags: ['Medieval', 'Ghost stories', 'Crime & punishment'],
+      },
+      {
+        id: 'royal-standard', name: 'The Royal Standard of England', town: 'Forty Green, Beaconsfield', region: 'Buckinghamshire', nation: 'England',
+        year: 1100, dateLabel: 'c. 1100 (claimed Saxon origins)',
+        summary: 'An ancient Chilterns free house whose unique name is said to have been granted by King Charles II.',
+        history: 'The pub claims Saxon origins and to have been an alehouse for around 900 years. During the English Civil War it was a Royalist meeting place, and tradition holds that Charles II, after the Restoration, allowed it the only pub name of its kind in the country.',
+        highlights: ['Name said to be granted by Charles II', 'Royalist base in the Civil War', 'Leaded windows and timbers salvaged from old ships and churches', 'Frequently used as a film location'],
+        tags: ['Ancient site', 'Royal & political', 'Civil War'],
+      },
+      {
+        id: 'trip-to-jerusalem', name: 'Ye Olde Trip to Jerusalem', town: 'Nottingham', region: 'Nottinghamshire', nation: 'England',
+        year: 1189, dateLabel: '1189 AD (claimed)',
+        summary: 'Built into the sandstone of Castle Rock, this famous inn claims crusaders gathered here before setting off for the Holy Land.',
+        history: 'The painted date of 1189 AD refers to the year Richard I began his crusade. Its rooms are partly carved from caves in the rock beneath Nottingham Castle, which once served as the castle brewhouse.',
+        highlights: ['Rooms carved into the Castle Rock caves', 'The "cursed galleon" — a dusty model ship nobody dares clean', 'Legend that crusaders stopped here for a pint', 'Brewhouse for Nottingham Castle'],
+        tags: ['Medieval', 'Caves', 'Royal & political', 'Legends'],
+      },
+      {
+        id: 'salutation', name: 'Ye Olde Salutation Inn', town: 'Nottingham', region: 'Nottinghamshire', nation: 'England',
+        year: 1240, dateLabel: '1240 AD (claimed)',
+        summary: 'A timber-framed Nottingham inn sitting above medieval caves, rival to the Trip for the city\'s oldest pub.',
+        history: 'The Salutation claims to date from 1240, with ancient caves cut into the rock beneath. Its name refers to the Annunciation — the angel Gabriel\'s salutation to Mary. It was reputedly used as a recruiting post during the Civil War.',
+        highlights: ['Medieval caves beneath the pub', 'Civil War recruiting tradition', 'Popular rock and real ale pub today'],
+        tags: ['Medieval', 'Caves', 'Civil War'],
+      },
+      {
+        id: 'adam-and-eve', name: 'Adam & Eve', town: 'Norwich', region: 'Norfolk', nation: 'England',
+        year: 1249, dateLabel: '1249 (first recorded)',
+        summary: 'Norwich\'s oldest pub, first recorded in 1249 as a brewhouse for the workers building the cathedral.',
+        history: 'Owned by the monks of the Great Hospital and later the church, the pub was a brewhouse supplying the masons working on Norwich Cathedral. Parts of the Saxon/Norman undercroft survive.',
+        highlights: ['Built to refresh cathedral builders', 'Medieval undercroft', 'Ghost of Lord Sheffield, killed in Kett\'s Rebellion of 1549'],
+        tags: ['Medieval', 'Abbey links', 'Ghost stories'],
+      },
+      {
+        id: 'turf-tavern', name: 'The Turf Tavern', town: 'Oxford', region: 'Oxfordshire', nation: 'England',
+        year: 1381, dateLabel: '13th–14th century',
+        summary: 'A hidden-away Oxford pub tucked beneath the old city wall, beloved of students and literary visitors.',
+        history: 'The Turf\'s foundations date to the 13th century and it was a malt house and cider house before becoming an inn. Reached only by narrow alleys, it sits against a surviving section of Oxford\'s medieval city wall.',
+        highlights: ['Bob Hawke set a yard-of-ale record here (11 seconds) as a student', 'Appears in Thomas Hardy\'s "Jude the Obscure"', 'Beer garden against the old city wall'],
+        tags: ['Medieval', 'Literary', 'Hidden gem'],
+      },
+      {
+        id: 'blue-anchor', name: 'The Blue Anchor Inn', town: 'East Aberthaw', region: 'Vale of Glamorgan', nation: 'Wales',
+        year: 1380, dateLabel: '1380',
+        summary: 'A thatched, stone-walled inn near the Welsh coast with a long smuggling history.',
+        history: 'Dating from 1380, the Blue Anchor stood near the once-busy port of Aberthaw, and was a haunt of smugglers bringing contraband ashore. It was badly damaged by fire in 2004 and carefully restored.',
+        highlights: ['Smugglers\' tunnels said to lead to the coast', 'Thick stone walls and low beamed ceilings', 'Restored after a major fire in 2004'],
+        tags: ['Medieval', 'Smugglers', 'Thatched'],
+      },
+      {
+        id: 'sheep-heid', name: 'The Sheep Heid Inn', town: 'Duddingston, Edinburgh', region: 'Edinburgh', nation: 'Scotland',
+        year: 1360, dateLabel: '1360 (claimed)',
+        summary: 'Claims to be Scotland\'s oldest surviving pub, below Arthur\'s Seat in Duddingston village.',
+        history: 'An inn has reportedly stood here since 1360. Its name is linked to a ram\'s-head snuffbox said to have been presented by King James VI. The Victorian skittle alley is one of the oldest in Scotland.',
+        highlights: ['Royal snuffbox legend linked to James VI', 'Historic skittle alley', 'Mary, Queen of Scots, is said to have visited', 'Robert Louis Stevenson was a patron'],
+        tags: ['Medieval', 'Royal & political', 'Literary'],
+      },
+      {
+        id: 'bulls-head-beaumaris', name: 'Ye Olde Bull\'s Head Inn', town: 'Beaumaris, Anglesey', region: 'Isle of Anglesey', nation: 'Wales',
+        year: 1472, dateLabel: '1472',
+        summary: 'A historic coaching inn in the shadow of Beaumaris Castle, visited by Dickens and Dr Johnson.',
+        history: 'Built in 1472, the inn was commandeered in 1645 by Parliamentarian General Thomas Mytton during the siege of Beaumaris. It later served as the town\'s principal posting house.',
+        highlights: ['Stayed in by Charles Dickens and Samuel Johnson', 'Civil War headquarters of General Mytton', 'Said to have the largest simple-hinged door in Britain'],
+        tags: ['Medieval', 'Coaching inn', 'Literary', 'Civil War'],
+      },
+      {
+        id: 'white-hart-edinburgh', name: 'The White Hart Inn', town: 'Grassmarket, Edinburgh', region: 'Edinburgh', nation: 'Scotland',
+        year: 1516, dateLabel: '1516',
+        summary: 'One of Edinburgh\'s oldest pubs, overlooking the Grassmarket where public executions once took place.',
+        history: 'Dating from 1516, the White Hart once had cellars thought to be older still. Robert Burns stayed here in 1791 and William Wordsworth in 1803, and body-snatchers Burke and Hare are said to have sought victims nearby.',
+        highlights: ['Robert Burns stayed on his last visit to Edinburgh', 'Wordsworth and his sister Dorothy stayed in 1803', 'Links to Burke & Hare legends', 'Considered one of the most haunted pubs in Edinburgh'],
+        tags: ['Literary', 'Ghost stories', 'Crime & punishment'],
+      },
+      {
+        id: 'prospect-of-whitby', name: 'Prospect of Whitby', town: 'Wapping, London', region: 'Greater London', nation: 'England',
+        year: 1520, dateLabel: 'c. 1520',
+        summary: 'Claims to be London\'s oldest riverside pub, once known as the "Devil\'s Tavern".',
+        history: 'Founded around 1520 as the Pelican, the pub earned its "Devil\'s Tavern" nickname from the smugglers and thieves who drank there. It was renamed after a ship that moored nearby. A replica noose by the river recalls Execution Dock.',
+        highlights: ['Pewter-topped bar and flagstone floor', 'Replica gallows recalling nearby Execution Dock', 'Patrons included Samuel Pepys, Charles Dickens and J. M. W. Turner', 'Hanging judge George Jeffreys was reputedly a regular'],
+        tags: ['Tudor', 'Riverside', 'Smugglers', 'Literary'],
+      },
+      {
+        id: 'george-southwark', name: 'The George Inn', town: 'Southwark, London', region: 'Greater London', nation: 'England',
+        year: 1542, dateLabel: '1542 (first recorded)',
+        summary: 'London\'s last surviving galleried coaching inn, owned by the National Trust.',
+        history: 'An inn has stood here since at least the 16th century; the present building was rebuilt in 1677 after a fire swept Southwark. Only the south range of its galleries survives. Shakespeare\'s Globe was a short walk away.',
+        highlights: ['Only galleried coaching inn left in London', 'Mentioned by Dickens in "Little Dorrit"', 'Owned by the National Trust', 'Shakespeare is said to have drunk here'],
+        tags: ['Tudor', 'Coaching inn', 'Galleried', 'Literary', 'National Trust'],
+      },
+      {
+        id: 'olde-mitre', name: 'Ye Olde Mitre', town: 'Hatton Garden, London', region: 'Greater London', nation: 'England',
+        year: 1546, dateLabel: '1546',
+        summary: 'A tiny, hard-to-find tavern hidden down an alley, built for the servants of the Bishops of Ely.',
+        history: 'Built in 1546 for servants of the Bishop of Ely\'s palace, the area technically belonged to Cambridgeshire for centuries. The current building dates from the 18th century, but it preserves the trunk of a cherry tree Elizabeth I is said to have danced around.',
+        highlights: ['Hidden in Ely Court alley', 'Cherry tree trunk linked to Elizabeth I', 'Historically under the jurisdiction of the Bishops of Ely'],
+        tags: ['Tudor', 'Royal & political', 'Hidden gem'],
+      },
+      {
+        id: 'mayflower', name: 'The Mayflower', town: 'Rotherhithe, London', region: 'Greater London', nation: 'England',
+        year: 1550, dateLabel: 'c. 1550',
+        summary: 'A riverside pub beside the mooring where the Mayflower set out for the New World in 1620.',
+        history: 'Originally the Shippe, built around 1550, the pub was rebuilt in the 18th century and renamed after the ship that carried the Pilgrim Fathers. Captain Christopher Jones is buried in the churchyard next door.',
+        highlights: ['Near the Mayflower\'s 1620 departure point', 'Long tradition of selling both British and US postage stamps', 'Jetty seating over the Thames'],
+        tags: ['Tudor', 'Riverside', 'Maritime'],
+      },
+      {
+        id: 'spaniards', name: 'The Spaniards Inn', town: 'Hampstead, London', region: 'Greater London', nation: 'England',
+        year: 1585, dateLabel: '1585',
+        summary: 'A former tollhouse inn on the edge of Hampstead Heath with literary and highwayman legends.',
+        history: 'Built in 1585, the inn is said to take its name from the Spanish ambassador to James I who lived here. It sits beside a historic tollgate, and features in Dickens\'s "Pickwick Papers" and Bram Stoker\'s "Dracula".',
+        highlights: ['Highwayman Dick Turpin is said to have been born or stayed here', 'Keats reputedly wrote "Ode to a Nightingale" nearby', 'Featured by Dickens and Bram Stoker', 'Original 18th-century tollhouse opposite'],
+        tags: ['Tudor', 'Literary', 'Highwaymen', 'Ghost stories'],
+      },
+      {
+        id: 'new-inn-gloucester', name: 'The New Inn', town: 'Gloucester', region: 'Gloucestershire', nation: 'England',
+        year: 1430, dateLabel: 'c. 1430',
+        summary: 'A remarkable medieval galleried inn built by the monks of St Peter\'s Abbey for pilgrims.',
+        history: 'Built around 1430 to house pilgrims visiting the tomb of Edward II in what is now Gloucester Cathedral, the New Inn is one of the finest surviving galleried inns in England. Lady Jane Grey was proclaimed queen here in 1553.',
+        highlights: ['Lady Jane Grey proclaimed queen here in 1553', 'Built for pilgrims to Edward II\'s tomb', 'Medieval timber-framed courtyard galleries'],
+        tags: ['Medieval', 'Galleried', 'Royal & political', 'Abbey links'],
+      },
+      {
+        id: 'grace-neills', name: 'Grace Neill\'s', town: 'Donaghadee', region: 'County Down', nation: 'Northern Ireland',
+        year: 1611, dateLabel: '1611',
+        summary: 'Claims to be the oldest bar in Ireland, a former coaching inn on the Ards Peninsula harbourside.',
+        history: 'Opened in 1611 as the King\'s Arms, it was renamed after Grace Neill, a much-loved landlady who ran it until her death in 1918 aged 98. Her ghost is said to still roam the bar.',
+        highlights: ['Claimed oldest bar in Ireland', 'Peter the Great of Russia is said to have visited', 'John Keats reputedly stayed during a tour of Ireland', 'Grace Neill\'s friendly ghost'],
+        tags: ['Stuart', 'Coaching inn', 'Ghost stories', 'Literary'],
+      },
+      {
+        id: 'olde-starre', name: 'Ye Olde Starre Inne', town: 'York', region: 'North Yorkshire', nation: 'England',
+        year: 1644, dateLabel: '1644 (licensed)',
+        summary: 'York\'s oldest licensed pub, famous for the sign stretching right across Stonegate.',
+        history: 'Licensed in 1644, the inn was used by Parliamentarian troops as a field hospital and morgue during the siege of York in the Civil War. Its gantry sign spanning Stonegate dates from 1792.',
+        highlights: ['Civil War hospital and morgue', 'Gantry sign over Stonegate', 'Cellar ghosts of wounded soldiers', 'Beer garden overlooking York Minster'],
+        tags: ['Stuart', 'Civil War', 'Ghost stories'],
+      },
+      {
+        id: 'tan-hill', name: 'Tan Hill Inn', town: 'Swaledale', region: 'North Yorkshire', nation: 'England',
+        year: 1650, dateLabel: '17th century',
+        summary: 'Britain\'s highest pub, standing alone at 528 m on the moors of the Yorkshire Dales.',
+        history: 'Built in the 17th century to serve miners and drovers crossing the moors, the Tan Hill Inn is famously remote, and has made headlines for guests snowed in for days at a time.',
+        highlights: ['Highest pub in Britain (528 m)', 'Served local coal miners and drovers', 'Guests famously snowed in during winter storms', 'On the Pennine Way'],
+        tags: ['Stuart', 'Remote', 'Drovers'],
+      },
+      {
+        id: 'cheshire-cheese', name: 'Ye Olde Cheshire Cheese', town: 'Fleet Street, London', region: 'Greater London', nation: 'England',
+        year: 1667, dateLabel: '1667 (rebuilt)',
+        summary: 'A warren of dark-panelled rooms on Fleet Street, rebuilt just after the Great Fire of London.',
+        history: 'There has been a pub on this site since 1538; the present building was rebuilt in 1667 after the Great Fire. It became a haunt of journalists and writers through the 18th and 19th centuries.',
+        highlights: ['Rebuilt after the Great Fire of 1666', 'Associated with Dr Samuel Johnson, Dickens, Mark Twain and Arthur Conan Doyle', 'Polly the parrot, whose death in 1926 was reported worldwide', 'Medieval vaulted cellars from a Carmelite monastery'],
+        tags: ['Stuart', 'Literary', 'Great Fire'],
+      },
+      {
+        id: 'eagle-cambridge', name: 'The Eagle', town: 'Cambridge', region: 'Cambridgeshire', nation: 'England',
+        year: 1667, dateLabel: '1667',
+        summary: 'The coaching inn where Francis Crick announced the discovery of DNA\'s structure in 1953.',
+        history: 'Opened in 1667 as the Eagle and Child, it was a coaching inn and later the lunchtime local of scientists at the nearby Cavendish Laboratory. On 28 February 1953 Crick announced he and James Watson had "found the secret of life".',
+        highlights: ['DNA double helix announcement, 1953', 'RAF bar with WWII airmen\'s graffiti on the ceiling', 'Blue plaque commemorating Crick and Watson'],
+        tags: ['Stuart', 'Coaching inn', 'Science', 'WWII'],
+      },
+      {
+        id: 'clachan-drymen', name: 'The Clachan Inn', town: 'Drymen', region: 'Stirlingshire', nation: 'Scotland',
+        year: 1734, dateLabel: '1734 (licensed)',
+        summary: 'Holds Scotland\'s oldest registered pub licence, on the edge of Loch Lomond National Park.',
+        history: 'The Clachan was licensed in 1734 and is said to have been run by a sister of the outlaw Rob Roy MacGregor. It sits on the West Highland Way.',
+        highlights: ['Oldest registered licensed pub in Scotland', 'Rob Roy MacGregor family connection', 'On the West Highland Way'],
+        tags: ['Georgian', 'Outlaws', 'Village inn'],
+      },
+      {
+        id: 'jamaica-inn', name: 'Jamaica Inn', town: 'Bolventor, Bodmin Moor', region: 'Cornwall', nation: 'England',
+        year: 1750, dateLabel: '1750',
+        summary: 'A remote moorland coaching inn made famous by Daphne du Maurier\'s smuggling novel.',
+        history: 'Built in 1750 as a coaching inn on the turnpike across Bodmin Moor, Jamaica Inn was a known stopping point for smugglers. Daphne du Maurier stayed here in 1930 and was inspired to write "Jamaica Inn" (1936).',
+        highlights: ['Inspiration for du Maurier\'s "Jamaica Inn"', 'Museum of Smuggling on site', 'Regularly featured in ghost-hunting programmes'],
+        tags: ['Georgian', 'Coaching inn', 'Smugglers', 'Literary', 'Ghost stories'],
+      },
+      {
+        id: 'lamb-and-flag', name: 'The Lamb & Flag', town: 'Covent Garden, London', region: 'Greater London', nation: 'England',
+        year: 1772, dateLabel: '1772 (first licensed)',
+        summary: 'A narrow-alley tavern once nicknamed the "Bucket of Blood" for its bare-knuckle fights.',
+        history: 'First licensed as the Coopers Arms in 1772, though the building is older. Its bloody nickname came from prize fights held here. In 1679 the poet John Dryden was attacked in Rose Street outside.',
+        highlights: ['"Bucket of Blood" bare-knuckle boxing history', 'Poet John Dryden attacked outside in 1679', 'Charles Dickens is said to have drunk here'],
+        tags: ['Georgian', 'Literary', 'Crime & punishment'],
+      },
+      {
+        id: 'crown-belfast', name: 'The Crown Liquor Saloon', town: 'Belfast', region: 'County Antrim', nation: 'Northern Ireland',
+        year: 1826, dateLabel: '1826',
+        summary: 'A dazzling Victorian gin palace with carved wooden snugs, owned by the National Trust.',
+        history: 'Opened in 1826 as the Railway Tavern, it was lavishly remodelled in 1885 with tiles, coloured glass and mirrors. The National Trust acquired it in 1978 and it remains one of the finest Victorian pubs anywhere.',
+        highlights: ['Ten private snugs with original gunmetal bell pushes', 'Ornate Victorian tiling and glasswork', 'Owned by the National Trust', 'Featured in the 1947 film "Odd Man Out"'],
+        tags: ['Victorian', 'National Trust', 'Architecture'],
+      },
+    ];
+
+    let state = {
+      reviews: {},   // pubId -> [{ id, name, rating, text, date }]
+      search: '',
+      nation: 'All',
+      sort: 'oldest',
+      openId: null,
+      draftRating: 0,
+    };
+
+    // ── Persistence ──
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ reviews: state.reviews })); } catch (e) {}
+    }
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state.reviews = JSON.parse(raw).reviews || {};
+      } catch (e) {}
+    }
+
+    // ── Helpers ──
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function reviewsFor(id) { return state.reviews[id] || []; }
+    function avgRating(id) {
+      const r = reviewsFor(id);
+      return r.length ? r.reduce((s, x) => s + x.rating, 0) / r.length : 0;
+    }
+    function starsHtml(value) {
+      const full = Math.round(value);
+      let out = '';
+      for (let i = 1; i <= 5; i++) out += i <= full ? '★' : '<span class="off">★</span>';
+      return `<span class="stars" aria-label="${value.toFixed(1)} out of 5">${out}</span>`;
+    }
+
+    const OLDEST_YEAR = Math.min(...PUBS.map(p => p.year));
+
+    // Historic score (0–100): age dominates (up to 75), plus up to 25 for heritage features.
+    function historicScore(p) {
+      const age = (CURRENT_YEAR - p.year) / (CURRENT_YEAR - OLDEST_YEAR);
+      const heritage = Math.min(25, (p.tags.length + p.highlights.length) * 3);
+      return Math.round(age * 75 + heritage);
+    }
+
+    // ── Recommendations ──
+    // Base: historic score. If the user has rated pubs 4★+, boost unrated pubs that
+    // share their tags or nation; pubs the user has already reviewed are skipped.
+    function recommendations() {
+      const liked = PUBS.filter(p => avgRating(p.id) >= 4);
+      const likedTags = new Map();
+      const likedNations = new Set();
+      liked.forEach(p => {
+        likedNations.add(p.nation);
+        p.tags.forEach(t => likedTags.set(t, (likedTags.get(t) || 0) + 1));
+      });
+
+      return PUBS
+        .filter(p => reviewsFor(p.id).length === 0)
+        .map(p => {
+          let score = historicScore(p);
+          const shared = p.tags.filter(t => likedTags.has(t));
+          score += shared.length * 6;
+          if (likedNations.has(p.nation)) score += 4;
+          let why;
+          if (shared.length) why = `Like pubs you rated: ${shared.slice(0, 2).join(', ').toLowerCase()}`;
+          else why = `One of the oldest in ${p.nation === 'Northern Ireland' ? 'Northern Ireland' : p.nation} · historic score ${historicScore(p)}`;
+          return { p, score, why };
+        })
+        .sort((a, b) => b.score - a.score || a.p.year - b.p.year)
+        .slice(0, 6);
+    }
+
+    function renderRecs() {
+      const recs = recommendations();
+      const hasLikes = PUBS.some(p => avgRating(p.id) >= 4);
+      document.getElementById('recSub').textContent = hasLikes
+        ? 'Based on age, historic significance and the pubs you rated highly.'
+        : 'Ranked by age and historic significance. Rate pubs 4★ or more and recommendations will lean towards similar places.';
+      const el = document.getElementById('recs');
+      if (!recs.length) {
+        el.innerHTML = '<p class="empty">You\'ve reviewed every pub on the list — cheers!</p>';
+        return;
+      }
+      el.innerHTML = recs.map(({ p, why }, i) => `
+        <button class="rec" data-open="${p.id}">
+          <div class="rank">#${i + 1} · ${esc(p.dateLabel)}</div>
+          <div class="name">${esc(p.name)}</div>
+          <div class="meta">${esc(p.town)}, ${esc(p.nation)}</div>
+          <div class="why">${esc(why)}</div>
+        </button>`).join('');
+    }
+
+    // ── Pub list ──
+    function filteredPubs() {
+      const q = state.search.trim().toLowerCase();
+      let list = PUBS.filter(p => {
+        if (state.nation !== 'All' && p.nation !== state.nation) return false;
+        if (!q) return true;
+        const hay = [p.name, p.town, p.region, p.nation, p.summary, p.history, ...p.highlights, ...p.tags].join(' ').toLowerCase();
+        return q.split(/\s+/).every(word => hay.includes(word));
+      });
+      const sorters = {
+        oldest: (a, b) => a.year - b.year,
+        historic: (a, b) => historicScore(b) - historicScore(a),
+        rating: (a, b) => avgRating(b.id) - avgRating(a.id) || a.year - b.year,
+        name: (a, b) => a.name.replace(/^(The|Ye Olde) /, '').localeCompare(b.name.replace(/^(The|Ye Olde) /, '')),
+      };
+      return list.sort(sorters[state.sort]);
+    }
+
+    function renderList() {
+      const list = filteredPubs();
+      document.getElementById('count').textContent = `${list.length} of ${PUBS.length} pubs`;
+      const el = document.getElementById('pubList');
+      if (!list.length) {
+        el.innerHTML = '<p class="empty">No pubs match your search. Try another town or keyword.</p>';
+        return;
+      }
+      el.innerHTML = list.map(p => {
+        const n = reviewsFor(p.id).length;
+        const rating = n
+          ? `${starsHtml(avgRating(p.id))} <span class="score">(${n})</span>`
+          : '<span class="score">Not yet rated</span>';
+        return `
+        <article class="pub">
+          <div class="pub-top">
+            <div>
+              <h3>${esc(p.name)}</h3>
+              <div class="loc">${esc(p.town)} · ${esc(p.region)}, ${esc(p.nation)}</div>
+            </div>
+            <div class="year" title="${esc(p.dateLabel)}">${p.year < 1000 ? p.year + ' AD' : p.year}</div>
+          </div>
+          <p class="summary">${esc(p.summary)}</p>
+          <div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <div class="pub-foot">
+            <div>${rating}<div class="score">Historic score <b>${historicScore(p)}</b>/100</div></div>
+            <button class="btn ghost" data-open="${p.id}">Read & review</button>
+          </div>
+        </article>`;
+      }).join('');
+    }
+
+    // ── Detail dialog ──
+    function renderDetail() {
+      const p = PUBS.find(x => x.id === state.openId);
+      const dlg = document.getElementById('detail');
+      if (!p) return;
+      const reviews = reviewsFor(p.id);
+      const avg = avgRating(p.id);
+
+      dlg.innerHTML = `
+        <div class="d-head">
+          <h2 id="dTitle">${esc(p.name)}</h2>
+          <div class="loc">${esc(p.town)} · ${esc(p.region)}, ${esc(p.nation)}</div>
+          <button class="close" data-close aria-label="Close">✕</button>
+        </div>
+        <div class="d-body">
+          <div class="facts">
+            <div class="fact"><label>Dates from</label><span>${esc(p.dateLabel)}</span></div>
+            <div class="fact"><label>Age</label><span>~${CURRENT_YEAR - p.year} years</span></div>
+            <div class="fact"><label>Historic score</label><span>${historicScore(p)} / 100</span></div>
+            <div class="fact"><label>Your rating</label><span>${reviews.length ? `${avg.toFixed(1)} ★ (${reviews.length})` : '—'}</span></div>
+          </div>
+          <div>
+            <h4>History</h4>
+            <p>${esc(p.history)}</p>
+          </div>
+          <div>
+            <h4>Highlights</h4>
+            <ul>${p.highlights.map(h => `<li>${esc(h)}</li>`).join('')}</ul>
+          </div>
+          <div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <p class="note">Founding dates for many old pubs are traditional claims and are often disputed. Opening hours and ownership change — check before you visit.</p>
+
+          <form class="comment-form" id="reviewForm">
+            <h4>Add your rating & comment</h4>
+            <div class="star-input" role="radiogroup" aria-label="Your rating">
+              ${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= state.draftRating ? 'on' : ''}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}
+            </div>
+            <input id="rName" maxlength="40" placeholder="Your name (optional)" />
+            <textarea id="rText" maxlength="1000" placeholder="What did you think? Atmosphere, beer, food, history…"></textarea>
+            <div class="form-row">
+              <span class="error" id="rErr"></span>
+              <button class="btn" type="submit">Post review</button>
+            </div>
+          </form>
+
+          <div>
+            <h4>Comments (${reviews.length})</h4>
+            <div class="comments">
+              ${reviews.length ? reviews.slice().reverse().map(r => `
+                <div class="comment">
+                  <div class="c-head">
+                    <span><b>${esc(r.name || 'Anonymous')}</b> · ${starsHtml(r.rating)}</span>
+                    <span>${esc(new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}
+                      <button class="btn ghost small" data-delete="${r.id}">Delete</button></span>
+                  </div>
+                  ${r.text ? `<p>${esc(r.text)}</p>` : ''}
+                </div>`).join('') : '<p class="note">No comments yet — be the first.</p>'}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function openPub(id) {
+      state.openId = id;
+      state.draftRating = 0;
+      renderDetail();
+      const dlg = document.getElementById('detail');
+      if (!dlg.open) dlg.showModal();
+      dlg.scrollTop = 0;
+    }
+
+    function submitReview(e) {
+      e.preventDefault();
+      const name = document.getElementById('rName').value.trim();
+      const text = document.getElementById('rText').value.trim();
+      if (!state.draftRating) {
+        document.getElementById('rErr').textContent = 'Please choose a star rating.';
+        return;
+      }
+      const list = state.reviews[state.openId] || (state.reviews[state.openId] = []);
+      list.push({ id: Date.now().toString(36), name, rating: state.draftRating, text, date: new Date().toISOString() });
+      state.draftRating = 0;
+      save();
+      render();
+    }
+
+    function render() {
+      renderRecs();
+      renderList();
+      if (state.openId) renderDetail();
+    }
+
+    // ── Events ──
+    document.addEventListener('click', e => {
+      const open = e.target.closest('[data-open]');
+      if (open) return openPub(open.dataset.open);
+
+      const dlg = document.getElementById('detail');
+      if (e.target.closest('[data-close]') || e.target === dlg) return dlg.close();
+
+      const star = e.target.closest('[data-star]');
+      if (star) {
+        state.draftRating = Number(star.dataset.star);
+        dlg.querySelectorAll('[data-star]').forEach(b => b.classList.toggle('on', Number(b.dataset.star) <= state.draftRating));
+        document.getElementById('rErr').textContent = '';
+        return;
+      }
+
+      const del = e.target.closest('[data-delete]');
+      if (del && confirm('Delete this comment?')) {
+        state.reviews[state.openId] = reviewsFor(state.openId).filter(r => r.id !== del.dataset.delete);
+        if (!state.reviews[state.openId].length) delete state.reviews[state.openId];
+        save();
+        render();
+      }
+    });
+
+    document.addEventListener('submit', e => {
+      if (e.target.id === 'reviewForm') submitReview(e);
+    });
+
+    document.getElementById('detail').addEventListener('close', () => { state.openId = null; });
+    document.getElementById('search').addEventListener('input', e => { state.search = e.target.value; renderList(); });
+    document.getElementById('nation').addEventListener('change', e => { state.nation = e.target.value; renderList(); });
+    document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; renderList(); });
+
+    load();
+    render();
+  </script>
+</body>
+</html>
